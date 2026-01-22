@@ -25,3 +25,8 @@ crisp_controllers/
 
 # Environment
 .env
+
+# UR dependent files
+ursim/
+*.urcap
+
