@@ -4,7 +4,9 @@ x-base: &base
     context: .
     dockerfile: docker/Dockerfile.ur
     args:
-      ROS_DISTRO: rolling
+      ROS_DISTRO: jazzy
+      UR_DRIVER_VERSION: 23a21f30d30145e04ebea317c8b82472afb6d3c4
+      CRISP_CONTROLLERS_VERSION: v1.2.2
     target: base
 
   network_mode: host
@@ -28,6 +30,7 @@ x-base: &base
   cap_add:
     - SYS_NICE
   environment:
+    ROS_DISTRO: jazzy
     QT_X11_NO_MITSHM: 1
     DISPLAY: ${DISPLAY}
     ROS_DOMAIN_ID: 100
@@ -47,6 +50,10 @@ x-ur-overlay: &ur-overlay
   build:
     context: .
     dockerfile: docker/Dockerfile.ur
+    args:
+      ROS_DISTRO: jazzy
+      UR_DRIVER_VERSION: 23a21f30d30145e04ebea317c8b82472afb6d3c4
+      CRISP_CONTROLLERS_VERSION: v1.2.2
     target: ur-overlay
 
 services:
@@ -56,7 +63,7 @@ services:
   launch_ur:
     <<: *ur-overlay
     command: >
-      bash -lc "source /opt/ros/humble/setup.bash &&
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
       source install/setup.bash &&
       export ROS_NETWORK_INTERFACE=${ROS_NETWORK_INTERFACE:-lo} &&
       RMW=${RMW:-} source src/crisp_ur_demo/scripts/setup_middleware.sh &&
@@ -66,7 +73,7 @@ services:
   launch_zenoh_router:
     <<: *base
     command: >
-      bash -lc "source /opt/ros/humble/setup.bash &&
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
       export RMW_IMPLEMENTATION=rmw_zenoh_cpp &&
       export RUST_LOG=zenoh=info &&
       ros2 doctor -r | grep rmw_zenoh_cpp &&

@@ -1,5 +1,5 @@
-ARG ROS_DISTRO=rolling
-ARG CRISP_CONTROLLERS_VERSION=1.1.0
+ARG ROS_DISTRO=jazzy
+ARG CRISP_CONTROLLERS_VERSION=v1.2.2
 
 FROM osrf/ros:${ROS_DISTRO}-desktop AS base
 
@@ -29,34 +29,31 @@ RUN groupadd --gid $USER_GID $USERNAME \
 
 # Set up sudo
 RUN apt-get update \
-  && apt-get install -y sudo \
-  && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME\
-  && chmod 0440 /etc/sudoers.d/$USERNAME \
-  && rm -rf /var/lib/apt/lists/*
-
-RUN apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    sudo \
     vim \
     build-essential \
     cmake \
     wget \
     git \
     unzip \
-    pip \
+    python3-pip \
     python3-venv \
     python3-flake8 \
     python3-rosdep \
     python3-setuptools \
     python3-vcstool \
     python3-colcon-common-extensions \
-    cmake \
     libpoco-dev \
     libeigen3-dev \
     ros-$ROS_DISTRO-ros2-control \
     ros-$ROS_DISTRO-ros2-controllers \
     ros-$ROS_DISTRO-rmw-cyclonedds-cpp \
     ros-$ROS_DISTRO-rmw-zenoh-cpp \
-    dpkg
+    dpkg \
+  && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME \
+  && chmod 0440 /etc/sudoers.d/$USERNAME \
+  && rm -rf /var/lib/apt/lists/*
 
 # Symlink python3 to python
 RUN ln -s /usr/bin/python3 /usr/bin/python
@@ -69,13 +66,21 @@ WORKDIR /home/ros/ros2_ws
 
 FROM base AS ur
 
+ARG UR_DRIVER_VERSION=23a21f30d30145e04ebea317c8b82472afb6d3c4
+
 # === UR ROS2 with effort interface ===
-# Clone the UR driver with effort interface support
-RUN git clone --branch effort_interface https://github.com/urfeex/Universal_Robots_ROS2_Driver.git src/Universal_Robots_ROS2_Driver \
+# Clone the UR driver with effort interface support (now in core repo)
+RUN git clone --branch ${ROS_DISTRO} --depth 1 https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver.git src/Universal_Robots_ROS2_Driver \
+    && cd src/Universal_Robots_ROS2_Driver \
+    && if [ -n "${UR_DRIVER_VERSION}" ] && [ "${UR_DRIVER_VERSION}" != "${ROS_DISTRO}" ]; then \
+         git fetch --depth 1 origin ${UR_DRIVER_VERSION} && git checkout ${UR_DRIVER_VERSION}; \
+       fi \
     && source /opt/ros/${ROS_DISTRO}/setup.bash \
     && sudo apt-get update \
-    && cd src/Universal_Robots_ROS2_Driver \
-    && vcs import .. < Universal_Robots_ROS2_Driver.${ROS_DISTRO}.repos --recursive --skip-existing || true \
+    && vcs import .. < Universal_Robots_ROS2_Driver.${ROS_DISTRO}.repos --recursive --skip-existing --shallow || true \
+    && if [ -d "/home/ros/ros2_ws/src/moveit2" ]; then touch /home/ros/ros2_ws/src/moveit2/COLCON_IGNORE; fi \
+    && if [ -d "/home/ros/ros2_ws/src/moveit_msgs" ]; then touch /home/ros/ros2_ws/src/moveit_msgs/COLCON_IGNORE; fi \
+    && if [ -d "/home/ros/ros2_ws/src/srdfdom" ]; then touch /home/ros/ros2_ws/src/srdfdom/COLCON_IGNORE; fi \
     && cd /home/ros/ros2_ws \
     && rosdep update \
     && rosdep install --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y \
@@ -84,11 +89,11 @@ RUN git clone --branch effort_interface https://github.com/urfeex/Universal_Robo
 
 FROM ur AS ur-overlay
 
-ARG CRISP_CONTROLLERS_VERSION=1.1.0
+ARG CRISP_CONTROLLERS_VERSION=v1.2.2
+
+RUN git clone --branch $CRISP_CONTROLLERS_VERSION --depth 1 https://github.com/utiasDSL/crisp_controllers.git src/crisp_controllers
 
 COPY . src/crisp_ur_demo
-
-RUN git clone --branch $ROS_DISTRO --depth 1 https://github.com/utiasDSL/crisp_controllers.git src/crisp_controllers
 
 RUN source /opt/ros/$ROS_DISTRO/setup.bash \
     && source /home/ros/ros2_ws/install/setup.bash \

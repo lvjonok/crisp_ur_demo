@@ -12,7 +12,7 @@ A complete, production-ready Docker-based development environment for using Univ
 
 1. **Docker Container Setup**
    - Multi-stage Dockerfile for efficient builds
-   - Based on ROS 2 Humble Desktop
+   - Based on ROS 2 Jazzy Desktop
    - Includes UR ROS2 Driver with effort interface support
    - CRISP Controllers v1.1.0 integration
    
@@ -72,7 +72,7 @@ Structure:
 
 The Dockerfile uses a multi-stage build approach:
 
-1. **base stage**: Sets up ROS 2 Humble with required dependencies
+1. **base stage**: Sets up ROS 2 Jazzy with required dependencies
 2. **ur stage**: Builds UR ROS2 Driver with effort interface from the urfeex fork
 3. **ur-overlay stage**: Integrates CRISP Controllers and the demo package
 
@@ -108,7 +108,7 @@ The validation script checks:
    - Based on official UR ROS2 driver
    - Maintains compatibility with standard UR features
 
-2. **Base Image**: Used osrf/ros:humble-desktop because:
+2. **Base Image**: Used osrf/ros:jazzy-desktop because:
    - Official ROS Docker image
    - Includes desktop tools (RViz, etc.)
    - Well-maintained and documented
@@ -146,7 +146,7 @@ All validations passed:
 The setup integrates with:
 - CRISP Controllers (v1.1.0)
 - UR ROS2 Driver (effort_interface branch)
-- ROS 2 Humble
+- ROS 2 Jazzy
 - ros2_control framework
 - Standard ROS 2 tools (RViz, controller_manager, etc.)
 
