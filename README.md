@@ -54,6 +54,14 @@ cp .env.example .env
 docker compose build
 ```
 
+Optional: use prebuilt images from Docker Hub instead of building locally:
+```bash
+docker pull robotlev/crisp_ur_demo:base-jazzy
+docker pull robotlev/crisp_ur_demo:jazzy
+docker tag robotlev/crisp_ur_demo:base-jazzy crisp_ur_demo:base
+docker tag robotlev/crisp_ur_demo:jazzy crisp_ur_demo:ur-overlay
+```
+
 5. Launch the URSim simulation:
 ```bash
 docker compose run --rm launch_ursim
