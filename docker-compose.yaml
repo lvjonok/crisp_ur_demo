@@ -1,10 +1,12 @@
+x-ros-distro: &ros_distro ${ROS_DISTRO:-jazzy}
+
 x-base: &base
   image: crisp_ur_demo:base
   build:
     context: .
     dockerfile: docker/Dockerfile.ur
     args:
-      ROS_DISTRO: rolling
+      ROS_DISTRO: *ros_distro
     target: base
 
   network_mode: host
@@ -32,6 +34,7 @@ x-base: &base
   environment:
     QT_X11_NO_MITSHM: 1
     DISPLAY: ${DISPLAY}
+    ROS_DISTRO: *ros_distro
     ROS_DOMAIN_ID: 100
     RCUTILS_COLORIZED_OUTPUT: 1
     SHELL: /bin/bash
@@ -49,6 +52,8 @@ x-ur-overlay: &ur-overlay
   build:
     context: .
     dockerfile: docker/Dockerfile.ur
+    args:
+      ROS_DISTRO: *ros_distro
     target: ur-overlay
 
 services:
@@ -58,7 +63,7 @@ services:
   launch_ur:
     <<: *ur-overlay
     command: >
-      bash -lc "source /opt/ros/rolling/setup.bash &&
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
       source install/setup.bash &&
       export ROS_NETWORK_INTERFACE=${ROS_NETWORK_INTERFACE:-lo} &&
       RMW=${RMW:-} source src/crisp_ur_demo/scripts/setup_middleware.sh &&
@@ -69,7 +74,7 @@ services:
     <<: *ur-overlay
     user: root
     command: >
-      bash -lc "source /opt/ros/rolling/setup.bash &&
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
       source install/setup.bash &&
       export ROS_NETWORK_INTERFACE=${ROS_NETWORK_INTERFACE:-lo} &&
       RMW=${RMW:-} source src/crisp_ur_demo/scripts/setup_middleware.sh &&
@@ -77,7 +82,7 @@ services:
   launch_zenoh_router:
     <<: *base
     command: >
-      bash -lc "source /opt/ros/rolling/setup.bash &&
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
       export RMW_IMPLEMENTATION=rmw_zenoh_cpp &&
       export RUST_LOG=zenoh=info &&
       ros2 doctor -r | grep rmw_zenoh_cpp &&
@@ -87,7 +92,7 @@ services:
   launch_ur_mujoco:
     <<: *ur-overlay
     command: >
-      bash -lc "source /opt/ros/rolling/setup.bash &&
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
       source install/setup.bash &&
       export ROS_NETWORK_INTERFACE=${ROS_NETWORK_INTERFACE:-lo} &&
       RMW=${RMW:-} source src/crisp_ur_demo/scripts/setup_middleware.sh &&

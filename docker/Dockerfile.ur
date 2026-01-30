@@ -1,4 +1,4 @@
-ARG ROS_DISTRO=rolling
+ARG ROS_DISTRO
 ARG CRISP_CONTROLLERS_VERSION=1.1.0
 
 FROM osrf/ros:${ROS_DISTRO}-desktop AS base
@@ -83,15 +83,18 @@ FROM base AS ur
 
 # === UR ROS2 with effort interface ===
 # Clone the UR driver with effort interface support
-RUN git clone https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver.git src/Universal_Robots_ROS2_Driver \
+RUN git clone --branch $ROS_DISTRO --depth 1 https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver.git src/Universal_Robots_ROS2_Driver \
     && source /opt/ros/${ROS_DISTRO}/setup.bash \
     && sudo apt-get update \
     && cd src/Universal_Robots_ROS2_Driver \
     && vcs import .. < Universal_Robots_ROS2_Driver.${ROS_DISTRO}.repos --recursive --skip-existing || true \
     && cd /home/ros/ros2_ws \
     && rosdep update \
-    && rosdep install --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y \
-    && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release \
+    && rosdep install --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y --skip-keys motion_primitives_controllers \
+    && for repo in moveit2 ros2_control ros2_controllers control_msgs; do \
+         if [ -d src/$repo ]; then touch src/$repo/COLCON_IGNORE; fi; \
+       done \
+    && colcon build --symlink-install --packages-ignore-regex ".*moveit.*" --cmake-args -DCMAKE_BUILD_TYPE=Release \
     && find src/Universal_Robots_ROS2_Driver -mindepth 1 -maxdepth 1 -type d -exec touch {}/COLCON_IGNORE \;
 
 FROM ur AS ur-overlay
@@ -109,5 +112,5 @@ RUN source /opt/ros/$ROS_DISTRO/setup.bash \
     && sudo apt update \
     && rosdep update \
     && rosdep install -q --from-paths src --ignore-src -y \
-    && colcon build --symlink-install \
+    && colcon build --symlink-install --packages-ignore-regex ".*moveit.*" \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON --packages-select crisp_mujoco_sim crisp_controllers crisp_ur_demos 
