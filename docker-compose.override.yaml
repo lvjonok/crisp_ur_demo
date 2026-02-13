@@ -1,0 +1,28 @@
+services:
+  devcontainer:
+    volumes:
+      - .:/home/ros/ros2_ws/src/crisp_ur_demo
+      - crisp_ur_demo_overlay_build:/home/ros/ros2_ws/overlay_build
+      - crisp_ur_demo_overlay_install:/home/ros/ros2_ws/overlay_install
+
+  launch_ur:
+    volumes:
+      - .:/home/ros/ros2_ws/src/crisp_ur_demo
+      - crisp_ur_demo_overlay_build:/home/ros/ros2_ws/overlay_build
+      - crisp_ur_demo_overlay_install:/home/ros/ros2_ws/overlay_install
+    command: >
+      bash -lc "source /opt/ros/$$ROS_DISTRO/setup.bash &&
+      source /home/ros/ros2_ws/install/setup.bash &&
+      sudo chown -R ros:ros /home/ros/ros2_ws/overlay_build /home/ros/ros2_ws/overlay_install &&
+      colcon build --symlink-install --packages-select crisp_ur_demos
+      --build-base /home/ros/ros2_ws/overlay_build
+      --install-base /home/ros/ros2_ws/overlay_install &&
+      source /home/ros/ros2_ws/overlay_install/setup.bash &&
+      export ROS_NETWORK_INTERFACE=${ROS_NETWORK_INTERFACE:-lo} &&
+      RMW=${RMW:-} source src/crisp_ur_demo/scripts/setup_middleware.sh &&
+      ros2 launch crisp_ur_demos ur.launch.py
+      ur_type:=${UR_TYPE:-ur16e} use_fake_hardware:=${UR_FAKE_HARDWARE:-false} robot_ip:=${ROBOT_IP:-192.168.56.201} use_rviz:=True"
+
+volumes:
+  crisp_ur_demo_overlay_build:
+  crisp_ur_demo_overlay_install:

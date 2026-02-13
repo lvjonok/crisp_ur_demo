@@ -14,7 +14,13 @@
 
 import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Shutdown
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    Shutdown,
+    ExecuteProcess,
+    TimerAction,
+)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -29,21 +35,31 @@ def generate_launch_description():
         "ur_type",
         default_value="ur5e",
         description="Type/series of used UR robot.",
-        choices=["ur3", "ur3e", "ur5", "ur5e", "ur10", "ur10e", "ur16e", "ur20", "ur30"],
+        choices=[
+            "ur3",
+            "ur3e",
+            "ur5",
+            "ur5e",
+            "ur10",
+            "ur10e",
+            "ur16e",
+            "ur20",
+            "ur30",
+        ],
     )
-    
+
     robot_ip_arg = DeclareLaunchArgument(
         "robot_ip",
         default_value="192.168.56.101",
         description="IP address by which the robot can be reached.",
     )
-    
+
     use_fake_hardware_arg = DeclareLaunchArgument(
         "use_fake_hardware",
         default_value="false",
         description="Start robot with fake hardware mirroring command to its states.",
     )
-    
+
     use_rviz_arg = DeclareLaunchArgument(
         "use_rviz",
         default_value="false",
@@ -58,7 +74,7 @@ def generate_launch_description():
 
     # Get the ur_robot_driver package share directory
     ur_robot_driver_path = FindPackageShare("ur_robot_driver")
-    
+
     # Controllers configuration file
     controllers_file = PathJoinSubstitution(
         [
@@ -66,6 +82,10 @@ def generate_launch_description():
             "config",
             "ur_controllers.yaml",
         ]
+    )
+
+    description_file = PathJoinSubstitution(
+        [FindPackageShare("crisp_ur_demos"), "urdf", "ur16e_egu50.urdf.xacro"]
     )
 
     # Include UR control launch file
@@ -82,7 +102,112 @@ def generate_launch_description():
             "controllers_file": controllers_file,
             "launch_rviz": use_rviz,
             "initial_joint_controller": "scaled_joint_trajectory_controller",
+            "headless_mode": "true",
+            "description_package": "crisp_ur_demos",
+            "description_file": description_file,
         }.items(),
+    )
+
+    crisp_broadcasters_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        arguments=[
+            "--controller-manager",
+            "/controller_manager",
+            "twist_broadcaster",
+            "pose_broadcaster",
+        ],
+        output="screen",
+    )
+
+    crisp_controllers_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        arguments=[
+            "--controller-manager",
+            "/controller_manager",
+            "--inactive",
+            "gravity_compensation",
+            "cartesian_impedance_controller",
+            "joint_impedance_controller",
+        ],
+        output="screen",
+    )
+
+    activate_crisp_broadcasters = TimerAction(
+        period=20.0,
+        actions=[
+            ExecuteProcess(
+                cmd=[
+                    "bash",
+                    "-lc",
+                    "python3 - <<'PY'\n"
+                    "import re, subprocess, time\n"
+                    "\n"
+                    "def controller_state(name):\n"
+                    "    for _ in range(5):\n"
+                    "        proc = subprocess.run(\n"
+                    "            ['ros2', 'control', 'list_controllers'],\n"
+                    "            capture_output=True,\n"
+                    "            text=True,\n"
+                    "        )\n"
+                    "        text = re.sub(r'\\x1b\\[[0-9;]*m', '', proc.stdout)\n"
+                    "        for line in text.splitlines():\n"
+                    "            if line.startswith(name + ' '):\n"
+                    "                parts = line.split()\n"
+                    "                if parts:\n"
+                    "                    return parts[-1]\n"
+                    "        time.sleep(1.0)\n"
+                    "    return None\n"
+                    "\n"
+                    "state = controller_state('twist_broadcaster')\n"
+                    "if state != 'active':\n"
+                    "    subprocess.run(\n"
+                    "        ['ros2', 'control', 'set_controller_state', 'twist_broadcaster', 'active'],\n"
+                    "        stdout=subprocess.DEVNULL,\n"
+                    "        stderr=subprocess.DEVNULL,\n"
+                    "        check=False,\n"
+                    "    )\n"
+                    "PY",
+                ],
+                output="screen",
+            ),
+            ExecuteProcess(
+                cmd=[
+                    "bash",
+                    "-lc",
+                    "python3 - <<'PY'\n"
+                    "import re, subprocess, time\n"
+                    "\n"
+                    "def controller_state(name):\n"
+                    "    for _ in range(5):\n"
+                    "        proc = subprocess.run(\n"
+                    "            ['ros2', 'control', 'list_controllers'],\n"
+                    "            capture_output=True,\n"
+                    "            text=True,\n"
+                    "        )\n"
+                    "        text = re.sub(r'\\x1b\\[[0-9;]*m', '', proc.stdout)\n"
+                    "        for line in text.splitlines():\n"
+                    "            if line.startswith(name + ' '):\n"
+                    "                parts = line.split()\n"
+                    "                if parts:\n"
+                    "                    return parts[-1]\n"
+                    "        time.sleep(1.0)\n"
+                    "    return None\n"
+                    "\n"
+                    "state = controller_state('pose_broadcaster')\n"
+                    "if state != 'active':\n"
+                    "    subprocess.run(\n"
+                    "        ['ros2', 'control', 'set_controller_state', 'pose_broadcaster', 'active'],\n"
+                    "        stdout=subprocess.DEVNULL,\n"
+                    "        stderr=subprocess.DEVNULL,\n"
+                    "        check=False,\n"
+                    "    )\n"
+                    "PY",
+                ],
+                output="screen",
+            ),
+        ],
     )
 
     return LaunchDescription(
@@ -92,5 +217,8 @@ def generate_launch_description():
             use_fake_hardware_arg,
             use_rviz_arg,
             ur_control,
+            crisp_controllers_spawner,
+            crisp_broadcasters_spawner,
+            activate_crisp_broadcasters,
         ]
     )

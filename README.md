@@ -130,6 +130,27 @@ crisp_ur_demo/
 
 ## Usage
 
+### Development (no rebuild)
+
+This repo ships with a `docker-compose.override.yaml` that bind-mounts your
+local package and builds it into an overlay install path so you can iterate
+without rebuilding the image.
+
+```bash
+# Build only (uses overlay build/install volumes)
+docker compose run --rm -w /home/ros/ros2_ws/src/crisp_ur_demo \
+  devcontainer bash -lc "./scripts/build_overlay.sh"
+
+# Launch (builds then runs using overlay install)
+./scripts/launch_overlay.sh
+```
+
+If you want to bypass the override file, run:
+
+```bash
+docker compose -f docker-compose.yaml run --rm launch_ur
+```
+
 ### Interactive Shell
 
 To get an interactive shell inside the container:

@@ -26,9 +26,31 @@
       scaled_joint_trajectory_controller:
         type: ur_controllers/ScaledJointTrajectoryController
 
-      # Effort controller for CRISP
+      # Standard UR forward controllers
+      forward_velocity_controller:
+        type: velocity_controllers/JointGroupVelocityController
+
       forward_effort_controller:
         type: effort_controllers/JointGroupEffortController
+
+      forward_position_controller:
+        type: position_controllers/JointGroupPositionController
+
+      # UR-specific controllers
+      force_mode_controller:
+        type: ur_controllers/ForceModeController
+
+      freedrive_mode_controller:
+        type: ur_controllers/FreedriveModeController
+
+      passthrough_trajectory_controller:
+        type: ur_controllers/PassthroughTrajectoryController
+
+      ur_configuration_controller:
+        type: ur_controllers/URConfigurationController
+
+      tool_contact_controller:
+        type: ur_controllers/ToolContactController
 
       # CRISP controllers
       twist_broadcaster:
@@ -58,6 +80,11 @@ io_and_status_controller:
   ros__parameters:
     tf_prefix: ""
 
+ur_configuration_controller:
+  ros__parameters:
+    tf_prefix: ""
+
+
 force_torque_sensor_broadcaster:
   ros__parameters:
     sensor_name: tcp_fts_sensor
@@ -80,6 +107,7 @@ tcp_pose_broadcaster:
 
 joint_trajectory_controller:
   ros__parameters:
+    type: joint_trajectory_controller/JointTrajectoryController
     joints:
       - shoulder_pan_joint
       - shoulder_lift_joint
@@ -101,6 +129,7 @@ joint_trajectory_controller:
 
 scaled_joint_trajectory_controller:
   ros__parameters:
+    type: ur_controllers/ScaledJointTrajectoryController
     joints:
       - shoulder_pan_joint
       - shoulder_lift_joint
@@ -132,6 +161,28 @@ forward_effort_controller:
       - wrist_3_joint
     interface_name: effort
 
+forward_velocity_controller:
+  ros__parameters:
+    joints:
+      - shoulder_pan_joint
+      - shoulder_lift_joint
+      - elbow_joint
+      - wrist_1_joint
+      - wrist_2_joint
+      - wrist_3_joint
+    interface_name: velocity
+
+forward_position_controller:
+  ros__parameters:
+    joints:
+      - shoulder_pan_joint
+      - shoulder_lift_joint
+      - elbow_joint
+      - wrist_1_joint
+      - wrist_2_joint
+      - wrist_3_joint
+    interface_name: position
+
 joint_state_broadcaster:
   ros__parameters:
     use_local_topics: False
@@ -146,7 +197,7 @@ twist_broadcaster:
       - wrist_2_joint
       - wrist_3_joint
 
-    end_effector_frame: tool0
+    end_effector_frame: ee_tcp
     base_frame: base_link
 
 pose_broadcaster:
@@ -159,7 +210,7 @@ pose_broadcaster:
       - wrist_2_joint
       - wrist_3_joint
 
-    end_effector_frame: tool0
+    end_effector_frame: ee_tcp
     base_frame: base_link
 
 gravity_compensation:
@@ -172,7 +223,7 @@ gravity_compensation:
       - wrist_2_joint
       - wrist_3_joint
 
-    end_effector_frame: tool0
+    end_effector_frame: ee_tcp
     base_frame: base_link
 
     task:
@@ -200,7 +251,7 @@ joint_impedance_controller:
       - wrist_2_joint
       - wrist_3_joint
 
-    end_effector_frame: tool0
+    end_effector_frame: ee_tcp
     base_frame: base_link
 
     task:
@@ -213,22 +264,51 @@ joint_impedance_controller:
 
     max_delta_tau: 0.5
 
-    nullspace: 
-      stiffness: 5.0
+    # nullspace:
+    #   stiffness: 400.0
+    #   projector_type: none  # So we are directly controlling the joints!
+    #   damping: 70.0
+    #   max_tau: 750.0
+    #   regularization: 1.0e-06
+    #   weights:
+    #     shoulder_pan_joint.value: 1.0
+    #     shoulder_lift_joint.value: 1.0
+    #     elbow_joint.value: 1.0
+    #     wrist_1_joint.value: 1.0
+    #     wrist_2_joint.value: 1.0
+    #     wrist_3_joint.value: 1.0
+
+    nullspace:
+      stiffness: 90.0
       projector_type: none  # So we are directly controlling the joints!
-      damping: 0.5
-      max_tau: 5.0
+      damping: 35.0
+      max_tau: 1200.0
       regularization: 1.0e-06
       weights:
-        shoulder_pan_joint.value: 150.0
-        shoulder_lift_joint.value: 150.0
-        elbow_joint.value: 150.0
-        wrist_1_joint.value: 100.0
-        wrist_2_joint.value: 100.0
-        wrist_3_joint.value: 100.0
+        shoulder_pan_joint.value: 300.0
+        shoulder_lift_joint.value: 300.0
+        elbow_joint.value: 300.0
+        wrist_1_joint.value: 300.0
+        wrist_2_joint.value: 300.0
+        wrist_3_joint.value: 300.0
 
-    use_friction: true
-    use_coriolis_compensation: true
+    # was working
+    # nullspace:
+    #   stiffness: 90.0
+    #   projector_type: none  # So we are directly controlling the joints!
+    #   damping: 35.0
+    #   max_tau: 1200.0
+    #   regularization: 1.0e-06
+    #   weights:
+    #     shoulder_pan_joint.value: 300.0
+    #     shoulder_lift_joint.value: 300.0
+    #     elbow_joint.value: 300.0
+    #     wrist_1_joint.value: 300.0
+    #     wrist_2_joint.value: 300.0
+    #     wrist_3_joint.value: 300.0
+
+    use_friction: false
+    use_coriolis_compensation: false
     use_local_jacobian: true
     limit_error: true
     limit_torques: true
@@ -243,7 +323,7 @@ cartesian_impedance_controller:
       - wrist_2_joint
       - wrist_3_joint
 
-    end_effector_frame: tool0
+    end_effector_frame: ee_tcp
     base_frame: base_link
 
     filter:
@@ -252,16 +332,18 @@ cartesian_impedance_controller:
       output_torque: 0.5
 
     task:
-      k_pos_x: 400.0
-      k_pos_y: 400.0
-      k_pos_z: 400.0
-      k_rot_x: 30.0
-      k_rot_y: 30.0
-      k_rot_z: 30.0
+      k_pos_x: 600.0
+      k_pos_y: 600.0
+      k_pos_z: 600.0
+      k_rot_x: 0.0
+      k_rot_y: 0.0
+      k_rot_z: 0.0
 
     nullspace: 
-      stiffness: 2.0
+      stiffness: 0.0
+      damping: 0.0
 
     use_friction: false
     use_coriolis_compensation: true
     use_local_jacobian: true
+    limit_torques: false

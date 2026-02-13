@@ -83,8 +83,8 @@ RUN git clone --branch ${ROS_DISTRO} --depth 1 https://github.com/UniversalRobot
     && if [ -d "/home/ros/ros2_ws/src/srdfdom" ]; then touch /home/ros/ros2_ws/src/srdfdom/COLCON_IGNORE; fi \
     && cd /home/ros/ros2_ws \
     && rosdep update \
-    && rosdep install --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y \
-    && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release \
+    && rosdep install --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y
+RUN source /opt/ros/${ROS_DISTRO}/setup.bash && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release \
     && find src/Universal_Robots_ROS2_Driver -mindepth 1 -maxdepth 1 -type d -exec touch {}/COLCON_IGNORE \;
 
 FROM ur AS ur-overlay
@@ -101,4 +101,15 @@ RUN source /opt/ros/$ROS_DISTRO/setup.bash \
     && rosdep update \
     && rosdep install -q --from-paths src --ignore-src -y \
     && colcon build --symlink-install \
-        --cmake-args -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON --packages-select crisp_controllers crisp_ur_demos
+        --cmake-args -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON --packages-select crisp_controllers crisp_ur_demos \
+    && echo "=== Verifying crisp_controllers build ===" \
+    && source /home/ros/ros2_ws/install/setup.bash \
+    && ros2 pkg list | grep -q crisp_controllers
+    
+    # \
+    # && echo "✓ crisp_controllers package found" \
+    # && ros2 control list_controller_types 2>/dev/null | grep -q crisp || echo "⚠ Warning: crisp controller types not registered (may need runtime check)"
+
+# Auto-source workspace on container start
+RUN echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> ~/.bashrc \
+    && echo "source /home/ros/ros2_ws/install/setup.bash" >> ~/.bashrc
